@@ -1688,6 +1688,11 @@
     .ai-photo-btn { display: inline-block; cursor: pointer; padding: 12px 20px; }
     .ai-preview { display: block; max-width: 100%; max-height: 320px; border-radius: 16px; margin-top: 14px; }
     .ai-result { margin-top: 12px; white-space: pre-line; }
+    .lang-bar { position: fixed; bottom: 12px; left: 12px; z-index: 9999; display: flex; gap: 6px; background: #fff; padding: 6px; border-radius: 30px; box-shadow: var(--shadow-md); }
+    .lang-bar button { border: 0; border-radius: 20px; padding: 6px 12px; cursor: pointer; font-weight: 700; background: var(--bg-soft); }
+    .lang-bar button.active { background: var(--primary); color: #fff; }
+    .goog-te-banner-frame, iframe.skiptranslate, #google_translate_element { display: none !important; }
+    body { top: 0 !important; }
   </style>
 </head>
 <body>
@@ -3454,6 +3459,7 @@
       // ==========================================
       // כאן מדביקים את כתובת ה-Worker
       const AI_URL = 'https://fitness.ms8185561.workers.dev';
+      const AI_LANG = () => ({ ar: 'ערבית', en: 'אנגלית' }[window.siteLang] || 'עברית');
       const aiEl = (id) => document.getElementById(id);
       let aiHistory = [];
 
@@ -3508,7 +3514,7 @@
           out.textContent = await callGemini({
             contents: [{ role: 'user', parts: [
               { inline_data: { mime_type: 'image/jpeg', data: dataUrl.split(',')[1] } },
-              { text: 'נתח את התמונה. ענה בעברית פשוטה, בלי Markdown: אילו מאכלים יש, הערכת קלוריות, חלבון, פחמימות ושומן, וטיפ בריאות קצר אחד. ציין שאלו הערכות בלבד. אם אין אוכל בתמונה, אמור זאת.' }
+              { text: `נתח את התמונה. ענה בשפת ${AI_LANG()} פשוטה, בלי Markdown: אילו מאכלים יש, הערכת קלוריות, חלבון, פחמימות ושומן, וטיפ בריאות קצר אחד. ציין שאלו הערכות בלבד. אם אין אוכל בתמונה, אמור זאת.` }
             ] }]
           });
         } catch (err) {
@@ -3522,7 +3528,7 @@
         const turn = { role: 'user', parts: [{ text: question }] };
         try {
           const answer = await callGemini({
-            system_instruction: { parts: [{ text: `אתה מאמן כושר ותזונה. ענה בעברית פשוטה וקצרה, בלי Markdown. פרטי המשתמש: שם ${name}, גיל ${age}, משקל ${weight} ק"ג, גובה ${height} ס"מ, מטרה: ${goal}. אינך רופא; בבעיה רפואית הפנה לרופא.` }] },
+            system_instruction: { parts: [{ text: `אתה מאמן כושר ותזונה. ענה בשפת ${AI_LANG()} פשוטה וקצרה, בלי Markdown. פרטי המשתמש: שם ${name}, גיל ${age}, משקל ${weight} ק"ג, גובה ${height} ס"מ, מטרה: ${goal}. אינך רופא; בבעיה רפואית הפנה לרופא.` }] },
             contents: [...aiHistory, turn]
           });
           aiHistory = [...aiHistory, turn, { role: 'model', parts: [{ text: answer }] }].slice(-12);
@@ -3746,6 +3752,45 @@
       if (loadState()) {
         renderDashboard();
       }
+    })();
+  </script>
+  <div class="lang-bar notranslate" translate="no">
+    <button type="button" data-lang="he">עברית</button>
+    <button type="button" data-lang="ar">العربية</button>
+    <button type="button" data-lang="en">English</button>
+  </div>
+  <div id="google_translate_element"></div>
+  <script>
+    (function () {
+      let saved = '';
+      try { saved = localStorage.getItem('fitness_lang') || ''; } catch (e) {}
+      const device = (navigator.language || 'he').slice(0, 2);
+      const lang = saved || (device === 'ar' || device === 'en' ? device : 'he');
+      window.siteLang = lang;
+
+      document.querySelectorAll('.lang-bar button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.lang === lang);
+        b.addEventListener('click', () => {
+          try { localStorage.setItem('fitness_lang', b.dataset.lang); } catch (e) {}
+          location.reload();
+        });
+      });
+
+      // ערכי הרשימות נשמרים בעברית גם אחרי תרגום
+      document.querySelectorAll('option:not([value])').forEach((o) => o.setAttribute('value', o.textContent.trim()));
+
+      const past = 'expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      if (lang === 'he') {
+        document.cookie = `googtrans=; ${past}; path=/`;
+        document.cookie = `googtrans=; ${past}; path=/; domain=.${location.hostname}`;
+        return;
+      }
+      document.cookie = `googtrans=/iw/${lang}; path=/`;
+      document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
+      window.gtInit = () => new google.translate.TranslateElement({ pageLanguage: 'iw', includedLanguages: 'ar,en', autoDisplay: false }, 'google_translate_element');
+      const sc = document.createElement('script');
+      sc.src = 'https://translate.google.com/translate_a/element.js?cb=gtInit';
+      document.body.appendChild(sc);
     })();
   </script>
 </body>
